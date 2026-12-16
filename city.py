@@ -205,27 +205,38 @@ def render(values, year):
         '@keyframes bldIn{0%{opacity:0;transform:translateY(28px)}100%{opacity:1;transform:translateY(0)}}'
         '@keyframes tallIn{0%{opacity:0;transform:translateY(46px)}100%{opacity:1;transform:translateY(0)}}'
         '@keyframes glowIn{0%{opacity:0}100%{opacity:1}}'
-        '@keyframes glowPulse{0%,100%{opacity:0.78}50%{opacity:1}}'
-        '@keyframes winPulse{0%,100%{opacity:0.9}42%{opacity:0.22}55%{opacity:0.18}72%{opacity:0.92}}'
-        '@keyframes beaconPulse{0%,100%{opacity:0.25}45%{opacity:1}60%{opacity:0.95}}'
-        '@keyframes crownShimmer{0%,100%{opacity:0.18}50%{opacity:0.55}}'
-        '@keyframes starTwinkle{0%,100%{opacity:0.18}50%{opacity:0.85}}'
-        '@keyframes hudIn{0%{opacity:0;transform:translateY(4px)}100%{opacity:0.72;transform:translateY(0)}}'
+        '@keyframes glowPulse{0%,100%{opacity:0.75}50%{opacity:1}}'
+        '@keyframes winPulse{0%,100%{opacity:0.92}35%{opacity:0.92}45%{opacity:0.14}62%{opacity:0.12}74%{opacity:0.94}}'
+        '@keyframes winWake{0%,100%{opacity:0.18}48%{opacity:0.18}58%{opacity:0.92}78%{opacity:0.88}88%{opacity:0.18}}'
+        '@keyframes beaconPulse{0%,100%{opacity:0.22}45%{opacity:1}60%{opacity:0.92}}'
+        '@keyframes crownShimmer{0%,100%{opacity:0.15}50%{opacity:0.55}}'
+        '@keyframes starDriftA{0%,100%{opacity:0.22;transform:translate(0px,0px)}30%{opacity:0.88;transform:translate(6px,-2.5px)}65%{opacity:0.42;transform:translate(10px,1.5px)}85%{opacity:0.82;transform:translate(4px,2px)}}'
+        '@keyframes starDriftB{0%,100%{opacity:0.18;transform:translate(0px,0px)}35%{opacity:0.85;transform:translate(-7px,-3px)}70%{opacity:0.35;transform:translate(-11px,2px)}88%{opacity:0.78;transform:translate(-4px,1px)}}'
+        '@keyframes starDriftC{0%,100%{opacity:0.25;transform:translate(0px,0px)}40%{opacity:0.92;transform:translate(5px,3px)}72%{opacity:0.30;transform:translate(-4px,4.5px)}90%{opacity:0.75;transform:translate(-2px,1.5px)}}'
+        '@keyframes hudIn{0%{opacity:0;transform:translateY(4px)}100%{opacity:0.78;transform:translateY(0)}}'
+        '@keyframes hudGlowA{0%,100%{opacity:0.78;fill:#94a3b8}22%{opacity:0.96;fill:#e2e8f0}36%{opacity:0.24;fill:#64748b}40%{opacity:0.88;fill:#cbd5e1}43%{opacity:0.28;fill:#64748b}55%{opacity:0.82;fill:#94a3b8}78%{opacity:0.32;fill:#64748b}}'
+        '@keyframes hudGlowB{0%,100%{opacity:0.74;fill:#94a3b8}18%{opacity:0.22;fill:#64748b}32%{opacity:0.95;fill:#e2e8f0}58%{opacity:0.80;fill:#94a3b8}64%{opacity:0.25;fill:#64748b}67%{opacity:0.92;fill:#e2e8f0}84%{opacity:0.38;fill:#64748b}}'
+        '@keyframes hudGlowC{0%,100%{opacity:0.80;fill:#94a3b8}28%{opacity:0.30;fill:#64748b}46%{opacity:0.96;fill:#e2e8f0}50%{opacity:0.26;fill:#64748b}54%{opacity:0.92;fill:#e2e8f0}76%{opacity:0.22;fill:#64748b}}'
         '.plinth{opacity:0;animation:plinthIn .75s cubic-bezier(.22,1,.36,1) .05s forwards}'
         '.sky-glow{opacity:0;animation:glowIn 1.1s ease-out .1s forwards,glowPulse 8s ease-in-out 1.2s infinite}'
         '.lot{opacity:0;animation:lotIn .45s ease-out forwards}'
         '.b{opacity:0;animation:bldIn .72s cubic-bezier(.22,1,.36,1) forwards}'
         '.b-tall{opacity:0;animation:tallIn .88s cubic-bezier(.22,1,.36,1) forwards}'
-        '.w-live{animation:winPulse var(--wd,6s) ease-in-out var(--wdel,2s) infinite}'
-        '.beacon{animation:beaconPulse var(--bd,3.2s) ease-in-out var(--bdel,1.8s) infinite}'
-        '.crown-glow{animation:crownShimmer 4.8s ease-in-out var(--cdel,2s) infinite}'
-        '.star{opacity:0;animation:starTwinkle var(--sd,6s) ease-in-out var(--sdel,1.2s) infinite}'
+        '.w-live{animation-name:winPulse;animation-timing-function:ease-in-out;animation-iteration-count:infinite}'
+        '.w-wake{animation-name:winWake;animation-timing-function:ease-in-out;animation-iteration-count:infinite}'
+        '.beacon{animation-name:beaconPulse;animation-timing-function:ease-in-out;animation-iteration-count:infinite}'
+        '.crown-glow{animation-name:crownShimmer;animation-duration:4.8s;animation-timing-function:ease-in-out;animation-iteration-count:infinite}'
+        '.star-a{opacity:0;animation-name:starDriftA;animation-timing-function:ease-in-out;animation-iteration-count:infinite}'
+        '.star-b{opacity:0;animation-name:starDriftB;animation-timing-function:ease-in-out;animation-iteration-count:infinite}'
+        '.star-c{opacity:0;animation-name:starDriftC;animation-timing-function:ease-in-out;animation-iteration-count:infinite}'
         '.hud{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow","Inter",system-ui,-apple-system,sans-serif;'
-        'font-size:18px;font-weight:500;letter-spacing:0.08em;fill:#94a3b8;opacity:0;'
-        'animation:hudIn .85s ease-out var(--hdel,.25s) forwards}'
+        'font-size:18px;font-weight:500;letter-spacing:0.08em;fill:#94a3b8;opacity:0}'
+        '.hud-a{animation:hudIn .85s ease-out .2s forwards,hudGlowA 8.3s ease-in-out 1.6s infinite}'
+        '.hud-b{animation:hudIn .85s ease-out .3s forwards,hudGlowB 10.7s ease-in-out 2.4s infinite}'
+        '.hud-c{animation:hudIn .85s ease-out .4s forwards,hudGlowC 7.9s ease-in-out 1.9s infinite}'
         '@media (prefers-reduced-motion:reduce){'
-        '.plinth,.sky-glow,.lot,.b,.b-tall,.w-live,.beacon,.crown-glow,.star,.hud{animation:none!important;opacity:1!important;transform:none!important}'
-        '.hud{opacity:0.72!important}'
+        '.plinth,.sky-glow,.lot,.b,.b-tall,.w-live,.w-wake,.beacon,.crown-glow,.star-a,.star-b,.star-c,.hud{animation:none!important;opacity:1!important;transform:none!important}'
+        '.hud{opacity:0.74!important}'
         '}'
         '</style>',
         '</defs>',
@@ -233,18 +244,20 @@ def render(values, year):
         f'<rect class="sky-glow" width="{width}" height="{height}" rx="18" fill="url(#glow)"/>',
     ]
 
-    # Subtle twinkling twilight stars in the upper sky (loop animation)
+    # Slowly drifting, softly twinkling twilight stars across the upper sky
     star_rng = random.Random(year * 97 + 13)
-    for _ in range(18):
+    star_classes = ('star-a', 'star-b', 'star-c')
+    for idx in range(28):
         sx = star_rng.uniform(28.0, width - 28.0)
-        sy = star_rng.uniform(18.0, height * 0.44)
-        sr = star_rng.uniform(0.65, 1.35)
-        sd = star_rng.uniform(4.8, 9.2)
-        sdel = star_rng.uniform(0.8, 5.5)
-        sc = '#e2e8f0' if star_rng.random() > 0.35 else '#93c5fd'
+        sy = star_rng.uniform(46.0, height * 0.50)
+        sr = star_rng.uniform(0.75, 1.55)
+        sd = star_rng.uniform(13.0, 22.0)
+        sdel = star_rng.uniform(0.4, 7.5)
+        sc = '#f1f5f9' if star_rng.random() > 0.35 else '#93c5fd'
+        scls = star_classes[idx % 3]
         out.append(
-            f'<circle class="star" cx="{sx:.1f}" cy="{sy:.1f}" r="{sr:.2f}" fill="{sc}" '
-            f'style="--sd:{sd:.1f}s;--sdel:{sdel:.1f}s"/>'
+            f'<circle class="{scls}" cx="{sx:.1f}" cy="{sy:.1f}" r="{sr:.2f}" fill="{sc}" '
+            f'style="animation-duration:{sd:.1f}s;animation-delay:{sdel:.1f}s"/>'
         )
 
     # Ground plinth (architectural diorama slab beneath the 53x7 city block).
@@ -344,17 +357,24 @@ def render(values, year):
                     wu1 = u0 + (u1 - u0) * fu1
                     h_val = seed * 17 + floor * 13 + idx * 19
                     is_lit = (h_val % 7) < 3
-                    w_color = lit_front if is_lit else '#071120'
-                    w_op = '0.88' if is_lit else '0.42'
                     w_pts = [proj(wu0, v1, z1), proj(wu1, v1, z1), proj(wu1, v1, z0), proj(wu0, v1, z0)]
-                    if is_lit and (h_val % 3 == 0):
-                        wd = 4.6 + (h_val % 6) * 0.9
-                        wdel = 1.6 + (h_val % 11) * 0.45
+                    if is_lit and (h_val % 5 < 3):
+                        wd = 3.8 + (h_val % 7) * 0.85
+                        wdel = 1.4 + (h_val % 11) * 0.42
                         out.append(
-                            f'<polygon class="w-live" points="{pts_str(w_pts)}" fill="{w_color}" '
-                            f'style="--wd:{wd:.1f}s;--wdel:{wdel:.2f}s"/>'
+                            f'<polygon class="w-live" points="{pts_str(w_pts)}" fill="{lit_front}" '
+                            f'style="animation-duration:{wd:.2f}s;animation-delay:{wdel:.2f}s"/>'
+                        )
+                    elif (not is_lit) and (h_val % 7 == 4):
+                        wd = 5.0 + (h_val % 6) * 0.9
+                        wdel = 2.0 + (h_val % 9) * 0.55
+                        out.append(
+                            f'<polygon class="w-wake" points="{pts_str(w_pts)}" fill="{lit_front}" '
+                            f'style="animation-duration:{wd:.2f}s;animation-delay:{wdel:.2f}s"/>'
                         )
                     else:
+                        w_color = lit_front if is_lit else '#071120'
+                        w_op = '0.88' if is_lit else '0.42'
                         out.append(f'<polygon points="{pts_str(w_pts)}" fill="{w_color}" opacity="{w_op}"/>')
 
                 # Shaded side-right facade (along v): 1 glowing window column
@@ -362,17 +382,17 @@ def render(values, year):
                 wv1 = v1 - (v1 - v0) * 0.76
                 s_val = seed * 23 + floor * 11 + 5
                 is_lit = (s_val % 5) < 2
-                w_color = lit_side if is_lit else '#030712'
-                w_op = '0.90' if is_lit else '0.45'
                 w_pts = [proj(u1, wv0, z1), proj(u1, wv1, z1), proj(u1, wv1, z0), proj(u1, wv0, z0)]
-                if is_lit and (s_val % 2 == 0):
-                    wd = 5.2 + (s_val % 5) * 1.1
-                    wdel = 1.8 + (s_val % 9) * 0.55
+                if is_lit and (s_val % 3 < 2):
+                    wd = 4.2 + (s_val % 6) * 0.95
+                    wdel = 1.6 + (s_val % 9) * 0.5
                     out.append(
-                        f'<polygon class="w-live" points="{pts_str(w_pts)}" fill="{w_color}" '
-                        f'style="--wd:{wd:.1f}s;--wdel:{wdel:.2f}s"/>'
+                        f'<polygon class="w-live" points="{pts_str(w_pts)}" fill="{lit_side}" '
+                        f'style="animation-duration:{wd:.2f}s;animation-delay:{wdel:.2f}s"/>'
                     )
                 else:
+                    w_color = lit_side if is_lit else '#030712'
+                    w_op = '0.90' if is_lit else '0.45'
                     out.append(f'<polygon points="{pts_str(w_pts)}" fill="{w_color}" opacity="{w_op}"/>')
 
             # Extruded 3D rooftop penthouse / crown + pulsing aviation beacon for tall skyscrapers
@@ -396,15 +416,15 @@ def render(values, year):
                     cdel = 1.8 + (seed % 7) * 0.45
                     out.append(
                         f'<polygon class="crown-glow" points="{pts_str(top_face)}" fill="#ffffff" '
-                        f'style="--cdel:{cdel:.2f}s"/>'
+                        f'style="animation-delay:{cdel:.2f}s"/>'
                     )
                 # Pulsing rooftop beacon light
                 bx, by = proj(week, weekday, h + ph + 1.4)
                 beacon_c = '#fef08a' if warm_building else '#7dd3fc'
-                bd = 2.8 + (seed % 5) * 0.45
-                bdel = 1.6 + (seed % 9) * 0.35
+                bd = 2.6 + (seed % 5) * 0.45
+                bdel = 1.5 + (seed % 9) * 0.35
                 out.append(
-                    f'<g class="beacon" style="--bd:{bd:.2f}s;--bdel:{bdel:.2f}s">'
+                    f'<g class="beacon" style="animation-duration:{bd:.2f}s;animation-delay:{bdel:.2f}s">'
                     f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="3.4" fill="{beacon_c}" opacity="0.55" filter="url(#beacon-blur)"/>'
                     f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="1.25" fill="#ffffff"/>'
                     f'</g>'
@@ -412,23 +432,23 @@ def render(values, year):
 
         out.append('</g>')
 
-    # Editorial corner & center frame labels
+    # Editorial corner & center frame labels with asynchronous glowing/dimming loop
     mx = 30.0
     cx = width / 2.0
     top_label_y = 38.0
     bot_label_y = height - 22.0
     labels = [
-        (mx, top_label_y, 'start', 'MQZ', '0.20s'),
-        (cx, top_label_y, 'middle', str(year), '0.30s'),
-        (width - mx, top_label_y, 'end', 'ACTIVITY CITY', '0.40s'),
-        (mx, bot_label_y, 'start', 'CODE', '0.28s'),
-        (cx, bot_label_y, 'middle', 'VIBRATION', '0.38s'),
-        (width - mx, bot_label_y, 'end', 'DT', '0.48s'),
+        (mx, top_label_y, 'start', 'MQZ', 'hud-a', '0.20s', '8.3s', '1.6s'),
+        (cx, top_label_y, 'middle', str(year), 'hud-b', '0.30s', '10.7s', '2.4s'),
+        (width - mx, top_label_y, 'end', 'ACTIVITY CITY', 'hud-c', '0.40s', '7.9s', '1.9s'),
+        (mx, bot_label_y, 'start', 'CODE', 'hud-b', '0.28s', '9.4s', '3.1s'),
+        (cx, bot_label_y, 'middle', 'VIBRATION', 'hud-c', '0.38s', '11.8s', '1.5s'),
+        (width - mx, bot_label_y, 'end', 'DT', 'hud-a', '0.48s', '7.4s', '2.8s'),
     ]
-    for lx, ly, anchor, text, delay in labels:
+    for lx, ly, anchor, text, hcls, h_in, h_loop, h_ldel in labels:
         out.append(
-            f'<text class="hud" x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" '
-            f'style="--hdel:{delay}">{text}</text>'
+            f'<text class="hud {hcls}" x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" '
+            f'style="animation-delay:{h_in},{h_ldel};animation-duration:0.85s,{h_loop}">{text}</text>'
         )
 
     out.append('</svg>')
