@@ -164,7 +164,7 @@ def render(values, year):
     roof_tops = [project_raw(w, wd, building_height(val) + 10.0)[1] for w, wd, _, val in records]
     top_y = min([min_y - 36.0] + roof_tops)
 
-    pad_x, pad_top, pad_bottom = 46.0, 34.0, 34.0
+    pad_x, pad_top, pad_bottom = 48.0, 52.0, 48.0
     width = int(math.ceil((max_x - min_x) + pad_x * 2))
     height = int(math.ceil((max_y - top_y) + pad_top + pad_bottom))
     ox = pad_x - min_x
@@ -210,6 +210,7 @@ def render(values, year):
         '@keyframes beaconPulse{0%,100%{opacity:0.25}45%{opacity:1}60%{opacity:0.95}}'
         '@keyframes crownShimmer{0%,100%{opacity:0.18}50%{opacity:0.55}}'
         '@keyframes starTwinkle{0%,100%{opacity:0.18}50%{opacity:0.85}}'
+        '@keyframes hudIn{0%{opacity:0;transform:translateY(4px)}100%{opacity:0.72;transform:translateY(0)}}'
         '.plinth{opacity:0;animation:plinthIn .75s cubic-bezier(.22,1,.36,1) .05s forwards}'
         '.sky-glow{opacity:0;animation:glowIn 1.1s ease-out .1s forwards,glowPulse 8s ease-in-out 1.2s infinite}'
         '.lot{opacity:0;animation:lotIn .45s ease-out forwards}'
@@ -219,8 +220,12 @@ def render(values, year):
         '.beacon{animation:beaconPulse var(--bd,3.2s) ease-in-out var(--bdel,1.8s) infinite}'
         '.crown-glow{animation:crownShimmer 4.8s ease-in-out var(--cdel,2s) infinite}'
         '.star{opacity:0;animation:starTwinkle var(--sd,6s) ease-in-out var(--sdel,1.2s) infinite}'
+        '.hud{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow","Inter",system-ui,-apple-system,sans-serif;'
+        'font-size:18px;font-weight:500;letter-spacing:0.08em;fill:#94a3b8;opacity:0;'
+        'animation:hudIn .85s ease-out var(--hdel,.25s) forwards}'
         '@media (prefers-reduced-motion:reduce){'
-        '.plinth,.sky-glow,.lot,.b,.b-tall,.w-live,.beacon,.crown-glow,.star{animation:none!important;opacity:1!important;transform:none!important}'
+        '.plinth,.sky-glow,.lot,.b,.b-tall,.w-live,.beacon,.crown-glow,.star,.hud{animation:none!important;opacity:1!important;transform:none!important}'
+        '.hud{opacity:0.72!important}'
         '}'
         '</style>',
         '</defs>',
@@ -406,6 +411,25 @@ def render(values, year):
                 )
 
         out.append('</g>')
+
+    # Editorial corner & center frame labels
+    mx = 30.0
+    cx = width / 2.0
+    top_label_y = 38.0
+    bot_label_y = height - 22.0
+    labels = [
+        (mx, top_label_y, 'start', 'MQZ', '0.20s'),
+        (cx, top_label_y, 'middle', str(year), '0.30s'),
+        (width - mx, top_label_y, 'end', 'ACTIVITY CITY', '0.40s'),
+        (mx, bot_label_y, 'start', 'CODE', '0.28s'),
+        (cx, bot_label_y, 'middle', 'VIBRATION', '0.38s'),
+        (width - mx, bot_label_y, 'end', 'DT', '0.48s'),
+    ]
+    for lx, ly, anchor, text, delay in labels:
+        out.append(
+            f'<text class="hud" x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" '
+            f'style="--hdel:{delay}">{text}</text>'
+        )
 
     out.append('</svg>')
     return ''.join(out)
