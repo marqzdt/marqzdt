@@ -1,82 +1,427 @@
 #!/usr/bin/env python3
 """Render GitHub contribution counts as an isometric city (standard library only)."""
-import argparse, datetime as dt, json, math, os, random, sys, urllib.request
+import argparse
+import datetime as dt
+import json
+import math
+import os
+import random
+import urllib.request
 from pathlib import Path
 
-QUERY='''query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) { contributionsCollection(from:$from,to:$to) { contributionCalendar { weeks { contributionDays { date contributionCount } } } } } }'''
+QUERY = '''query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) { contributionsCollection(from:$from,to:$to) { contributionCalendar { weeks { contributionDays { date contributionCount } } } } } }'''
+
 
 def fetch(login, year, token):
-    if not token: raise RuntimeError('Set GITHUB_TOKEN to a GitHub token before requesting real contributions.')
-    request=urllib.request.Request('https://api.github.com/graphql',data=json.dumps({'query':QUERY,'variables':{'login':login,'from':f'{year}-01-01T00:00:00Z','to':f'{year}-12-31T23:59:59Z'}}).encode(),headers={'Authorization':f'Bearer {token}','Content-Type':'application/json','User-Agent':'contribution-city'})
-    with urllib.request.urlopen(request, timeout=30) as response: data=json.load(response)
-    if data.get('errors'): raise RuntimeError(str(data['errors']))
-    user=data['data']['user']
-    if user is None: raise RuntimeError(f'GitHub user not found: {login}')
-    return {day['date']:day['contributionCount'] for week in user['contributionsCollection']['contributionCalendar']['weeks'] for day in week['contributionDays'] if day['date'].startswith(str(year))}
+    if not token:
+        raise RuntimeError('Set GITHUB_TOKEN to a GitHub token before requesting real contributions.')
+    request = urllib.request.Request(
+        'https://api.github.com/graphql',
+        data=json.dumps({
+            'query': QUERY,
+            'variables': {
+                'login': login,
+                'from': f'{year}-01-01T00:00:00Z',
+                'to': f'{year}-12-31T23:59:59Z',
+            },
+        }).encode(),
+        headers={
+            'Authorization': f'Bearer {token}',
+            'Content-Type': 'application/json',
+            'User-Agent': 'contribution-city',
+        },
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        data = json.load(response)
+    if data.get('errors'):
+        raise RuntimeError(str(data['errors']))
+    user = data['data']['user']
+    if user is None:
+        raise RuntimeError(f'GitHub user not found: {login}')
+    return {
+        day['date']: day['contributionCount']
+        for week in user['contributionsCollection']['contributionCalendar']['weeks']
+        for day in week['contributionDays']
+        if day['date'].startswith(str(year))
+    }
+
 
 def demo(year):
-    rnd=random.Random(2026); date=dt.date(year,1,1); out={}
-    while date.year==year:
-        value=0 if rnd.random()<.47 else int(rnd.expovariate(.2))+1
-        out[date.isoformat()]=min(value,27); date+=dt.timedelta(days=1)
+    rnd = random.Random(2026)
+    date = dt.date(year, 1, 1)
+    out = {}
+    while date.year == year:
+        value = 0 if rnd.random() < 0.47 else int(rnd.expovariate(0.2)) + 1
+        out[date.isoformat()] = min(value, 27)
+        date += dt.timedelta(days=1)
     return out
 
+
+def _lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def _lerp_rgb(c1, c2, t):
+    return (
+        int(round(_lerp(c1[0], c2[0], t))),
+        int(round(_lerp(c1[1], c2[1], t))),
+        int(round(_lerp(c1[2], c2[2], t))),
+    )
+
+
+def _rgb(c):
+    return f'rgb({c[0]},{c[1]},{c[2]})'
+
+
+def _ramp(stops, t):
+    t = max(0.0, min(1.0, t))
+    for i in range(len(stops) - 1):
+        t0, c0 = stops[i]
+        t1, c1 = stops[i + 1]
+        if t <= t1:
+            local = 0.0 if t1 == t0 else (t - t0) / (t1 - t0)
+            return _lerp_rgb(c0, c1, local)
+    return stops[-1][1]
+
+
+# High-contrast jewel-toned architectural palette (no muddy desaturated midpoints):
+# Teal -> Electric Cyan -> Vivid Violet -> Sunset Coral -> Radiant Gold.
+# Every tier maintains strong 3-face value separation: Top (brightest) > Front-left (lit) > Side-right (deep shadow).
+TOP_RAMP = [
+    (0.00, (94, 234, 212)),   # luminous mint-teal
+    (0.26, (56, 189, 248)),   # electric sky cyan
+    (0.52, (167, 139, 250)),  # luminous lavender-violet
+    (0.76, (251, 146, 60)),   # vivid sunset amber
+    (1.00, (254, 240, 138)),  # radiant pale gold
+]
+FRONT_RAMP = [
+    (0.00, (13, 148, 136)),   # rich teal
+    (0.26, (2, 132, 199)),    # vivid cerulean
+    (0.52, (124, 58, 237)),   # electric violet
+    (0.76, (234, 88, 12)),    # vibrant burnt orange
+    (1.00, (245, 158, 11)),   # luminous gold-amber
+]
+SIDE_RAMP = [
+    (0.00, (11, 70, 74)),     # deep teal shadow
+    (0.26, (7, 62, 108)),     # deep cobalt shadow
+    (0.52, (59, 24, 126)),    # deep indigo shadow
+    (0.76, (124, 42, 14)),    # deep terracotta shadow
+    (1.00, (146, 64, 14)),    # rich bronze shadow
+]
+
+
 def render(values, year):
-    first=dt.date(year,1,1); last=dt.date(year,12,31)
-    start=first-dt.timedelta(days=(first.weekday()+1)%7)
-    records=[]; day=first
-    while day<=last:
-        key=day.isoformat()
+    first = dt.date(year, 1, 1)
+    last = dt.date(year, 12, 31)
+    start = first - dt.timedelta(days=(first.weekday() + 1) % 7)
+    records = []
+    day = first
+    while day <= last:
+        key = day.isoformat()
         if key in values:
-            delta=(day-start).days; records.append((delta//7,delta%7,day,int(values[key])))
-        day+=dt.timedelta(days=1)
-    maximum=max((v for _,_,_,v in records),default=0)
-    # Standard isometric projection: camera at 45 degrees to the grid.
-    dx,dy=14.0,7.0; ox,oy=152,135; width,height=970,580
-    out=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title description">',f'<title id="title">Contribution city {year}</title>',f'<desc id="description">Each building represents one day. Heights are proportional to that year’s highest daily contribution count, {maximum}.</desc>','<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0c1420"/><stop offset="1" stop-color="#111d29"/></linearGradient></defs>',f'<rect width="{width}" height="{height}" rx="18" fill="url(#sky)"/>']
-    def point(x,y): return f'{x:.1f},{y:.1f}'
-    # Draw back to front so each building correctly occludes buildings behind it.
-    for week,weekday,date,value in sorted(records,key=lambda r:(r[0]+r[1],r[0])):
-        x=ox+(week-weekday)*dx; y=oy+(week+weekday)*dy
-        h=3+(value/maximum*105 if maximum else 0)
-        # Width below one grid cell leaves thin streets.
-        a,b=dx*.82,dy*.82
-        top=[(x,y-h-b),(x+a,y-h),(x,y-h+b),(x-a,y-h)]
-        left=[(x-a,y-h),(x,y-h+b),(x,y+b),(x-a,y)]
-        right=[(x,y-h+b),(x+a,y-h),(x+a,y),(x,y+b)]
-        if value==0: colors=('#30576c','#213e53','#182b41')
+            delta = (day - start).days
+            records.append((delta // 7, delta % 7, day, int(values[key])))
+        day += dt.timedelta(days=1)
+
+    maximum = max((v for _, _, _, v in records), default=0)
+    max_week = max((w for w, _, _, _ in records), default=52)
+    max_weekday = 6
+
+    # Three-quarter architectural camera:
+    # 25 deg yaw spreads the 53-week skyline panoramically across the frame while
+    # 29 deg pitch keeps all 7 weekday rows, streets, and skyscrapers crisp and legible.
+    yaw = math.radians(25.0)
+    pitch = math.radians(29.0)
+    cell = 16.8
+
+    ux, uy = math.cos(yaw) * cell, math.sin(yaw) * math.sin(pitch) * cell
+    vx, vy = -math.sin(yaw) * cell, math.cos(yaw) * math.sin(pitch) * cell
+    zy = -math.cos(pitch)
+
+    max_height = 152.0
+
+    def building_height(value):
+        if value <= 0 or maximum <= 0:
+            return 3.0
+        return 10.0 + ((value / maximum) ** 0.78) * (max_height - 10.0)
+
+    def project_raw(u, v, z=0.0):
+        return (u * ux + v * vx, u * uy + v * vy + z * zy)
+
+    # Compute tight bounding box from the plinth + actual building tops for balanced framing.
+    corners = [
+        project_raw(-0.85, -0.85, 0),
+        project_raw(max_week + 0.85, -0.85, 0),
+        project_raw(-0.85, max_weekday + 0.85, 0),
+        project_raw(max_week + 0.85, max_weekday + 0.85, 0),
+        project_raw(max_week + 0.85, max_weekday + 0.85, -14),  # plinth bottom
+    ]
+    min_x = min(p[0] for p in corners)
+    max_x = max(p[0] for p in corners)
+    min_y = min(p[1] for p in corners)
+    max_y = max(p[1] for p in corners)
+
+    roof_tops = [project_raw(w, wd, building_height(val) + 10.0)[1] for w, wd, _, val in records]
+    top_y = min([min_y - 36.0] + roof_tops)
+
+    pad_x, pad_top, pad_bottom = 46.0, 34.0, 34.0
+    width = int(math.ceil((max_x - min_x) + pad_x * 2))
+    height = int(math.ceil((max_y - top_y) + pad_top + pad_bottom))
+    ox = pad_x - min_x
+    oy = pad_top - top_y
+
+    def proj(u, v, z=0.0):
+        x, y = project_raw(u, v, z)
+        return (ox + x, oy + y)
+
+    def pts_str(points):
+        return ' '.join(f'{x:.1f},{y:.1f}' for x, y in points)
+
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title description">',
+        f'<title id="title">Contribution city {year}</title>',
+        f'<desc id="description">Each building represents one day. Heights reflect daily contribution count (peak: {maximum}).</desc>',
+        '<defs>',
+        '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0%" stop-color="#050811"/>'
+        '<stop offset="55%" stop-color="#0b1326"/>'
+        '<stop offset="100%" stop-color="#111d36"/>'
+        '</linearGradient>',
+        '<radialGradient id="glow" cx="64%" cy="58%" r="56%">'
+        '<stop offset="0%" stop-color="#254d8f" stop-opacity="0.46"/>'
+        '<stop offset="52%" stop-color="#132b57" stop-opacity="0.20"/>'
+        '<stop offset="100%" stop-color="#050811" stop-opacity="0"/>'
+        '</radialGradient>',
+        '<linearGradient id="plinth-top" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0%" stop-color="#101a2e"/>'
+        '<stop offset="100%" stop-color="#0b1322"/>'
+        '</linearGradient>',
+        '<filter id="beacon-blur" x="-120%" y="-120%" width="340%" height="340%">'
+        '<feGaussianBlur stdDeviation="2.2"/>'
+        '</filter>',
+        '<style>'
+        '@keyframes plinthIn{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:translateY(0)}}'
+        '@keyframes lotIn{0%{opacity:0}100%{opacity:1}}'
+        '@keyframes bldIn{0%{opacity:0;transform:translateY(28px)}100%{opacity:1;transform:translateY(0)}}'
+        '@keyframes tallIn{0%{opacity:0;transform:translateY(46px)}100%{opacity:1;transform:translateY(0)}}'
+        '@keyframes glowIn{0%{opacity:0}100%{opacity:1}}'
+        '@keyframes glowPulse{0%,100%{opacity:0.78}50%{opacity:1}}'
+        '@keyframes winPulse{0%,100%{opacity:0.9}42%{opacity:0.22}55%{opacity:0.18}72%{opacity:0.92}}'
+        '@keyframes beaconPulse{0%,100%{opacity:0.25}45%{opacity:1}60%{opacity:0.95}}'
+        '@keyframes crownShimmer{0%,100%{opacity:0.18}50%{opacity:0.55}}'
+        '@keyframes starTwinkle{0%,100%{opacity:0.18}50%{opacity:0.85}}'
+        '.plinth{opacity:0;animation:plinthIn .75s cubic-bezier(.22,1,.36,1) .05s forwards}'
+        '.sky-glow{opacity:0;animation:glowIn 1.1s ease-out .1s forwards,glowPulse 8s ease-in-out 1.2s infinite}'
+        '.lot{opacity:0;animation:lotIn .45s ease-out forwards}'
+        '.b{opacity:0;animation:bldIn .72s cubic-bezier(.22,1,.36,1) forwards}'
+        '.b-tall{opacity:0;animation:tallIn .88s cubic-bezier(.22,1,.36,1) forwards}'
+        '.w-live{animation:winPulse var(--wd,6s) ease-in-out var(--wdel,2s) infinite}'
+        '.beacon{animation:beaconPulse var(--bd,3.2s) ease-in-out var(--bdel,1.8s) infinite}'
+        '.crown-glow{animation:crownShimmer 4.8s ease-in-out var(--cdel,2s) infinite}'
+        '.star{opacity:0;animation:starTwinkle var(--sd,6s) ease-in-out var(--sdel,1.2s) infinite}'
+        '@media (prefers-reduced-motion:reduce){'
+        '.plinth,.sky-glow,.lot,.b,.b-tall,.w-live,.beacon,.crown-glow,.star{animation:none!important;opacity:1!important;transform:none!important}'
+        '}'
+        '</style>',
+        '</defs>',
+        f'<rect width="{width}" height="{height}" rx="18" fill="url(#sky)"/>',
+        f'<rect class="sky-glow" width="{width}" height="{height}" rx="18" fill="url(#glow)"/>',
+    ]
+
+    # Subtle twinkling twilight stars in the upper sky (loop animation)
+    star_rng = random.Random(year * 97 + 13)
+    for _ in range(18):
+        sx = star_rng.uniform(28.0, width - 28.0)
+        sy = star_rng.uniform(18.0, height * 0.44)
+        sr = star_rng.uniform(0.65, 1.35)
+        sd = star_rng.uniform(4.8, 9.2)
+        sdel = star_rng.uniform(0.8, 5.5)
+        sc = '#e2e8f0' if star_rng.random() > 0.35 else '#93c5fd'
+        out.append(
+            f'<circle class="star" cx="{sx:.1f}" cy="{sy:.1f}" r="{sr:.2f}" fill="{sc}" '
+            f'style="--sd:{sd:.1f}s;--sdel:{sdel:.1f}s"/>'
+        )
+
+    # Ground plinth (architectural diorama slab beneath the 53x7 city block).
+    pu0, pu1 = -0.75, max_week + 0.75
+    pv0, pv1 = -0.75, max_weekday + 0.75
+    plinth_h = 11.0
+    p_back = proj(pu0, pv0, 0)
+    p_right = proj(pu1, pv0, 0)
+    p_front = proj(pu1, pv1, 0)
+    p_left = proj(pu0, pv1, 0)
+    p_right_b = proj(pu1, pv0, -plinth_h)
+    p_front_b = proj(pu1, pv1, -plinth_h)
+    p_left_b = proj(pu0, pv1, -plinth_h)
+
+    # Subtle ambient drop shadow beneath the slab + plinth faces (animated intro)
+    s_off = 9.0
+    shadow_pts = [(p[0], p[1] + s_off) for p in (p_back, p_right_b, p_front_b, p_left_b)]
+    out.append('<g class="plinth">')
+    out.append(f'<polygon points="{pts_str(shadow_pts)}" fill="#02040a" opacity="0.58"/>')
+    out.append(f'<polygon points="{pts_str([p_left, p_front, p_front_b, p_left_b])}" fill="#0c1526"/>')
+    out.append(f'<polygon points="{pts_str([p_front, p_right, p_right_b, p_front_b])}" fill="#070d19"/>')
+    out.append(f'<polygon points="{pts_str([p_back, p_right, p_front, p_left])}" fill="url(#plinth-top)" stroke="#243757" stroke-width="1"/>')
+    out.append('</g>')
+
+    # Draw back to front by exact camera depth so every building occludes accurately.
+    sin_y, cos_y = math.sin(yaw), math.cos(yaw)
+    ordered = sorted(records, key=lambda r: (r[0] * sin_y + r[1] * cos_y, r[0]))
+
+    half = 0.41  # leaves crisp architectural streets between lots
+
+    for week, weekday, date, value in ordered:
+        u0, u1 = week - half, week + half
+        v0, v1 = weekday - half, weekday + half
+
+        if value == 0:
+            h = building_height(0)
+            top_c = '#1f2f4d'
+            front_c = '#121d33'
+            side_c = '#0a1222'
+            edge_c = '#2e4670'
         else:
-            t=value/maximum
-            colors=(f'rgb(255,{int(120+92*t)},{int(36+40*t)})',f'rgb({int(178+65*t)},{int(52+65*t)},{int(13+16*t)})',f'rgb({int(21+9*t)},{int(100+65*t)},{int(174+66*t)})')
-        out.append(f'<g><title>{date.isoformat()}: {value} contribution{"s" if value!=1 else ""}</title>')
-        for pts,color in ((left,colors[1]),(right,colors[2]),(top,colors[0])): out.append('<polygon points="'+ ' '.join(point(*p) for p in pts)+'" fill="'+color+'"/>')
-        # Facade windows are positioned inside each visible parallelogram.
-        # Their geometry is decorative; the building's height alone encodes count.
-        if value:
-            floors = max(1, int((h-2) // 7))
+            t_raw = value / maximum if maximum else 0.0
+            t_c = t_raw ** 0.72
+            h = building_height(value)
+            top_rgb = _ramp(TOP_RAMP, t_c)
+            front_rgb = _ramp(FRONT_RAMP, t_c)
+            side_rgb = _ramp(SIDE_RAMP, t_c)
+            top_c = _rgb(top_rgb)
+            front_c = _rgb(front_rgb)
+            side_c = _rgb(side_rgb)
+            edge_rgb = _lerp_rgb(top_rgb, (255, 255, 255), 0.38)
+            edge_c = _rgb(edge_rgb)
+
+        # Base and roof vertices
+        b_left = proj(u0, v1, 0)
+        b_front = proj(u1, v1, 0)
+        b_right = proj(u1, v0, 0)
+
+        t_back = proj(u0, v0, h)
+        t_right = proj(u1, v0, h)
+        t_front = proj(u1, v1, h)
+        t_left = proj(u0, v1, h)
+
+        front_face = [t_left, t_front, b_front, b_left]   # wide face along week (u)
+        side_face = [t_front, t_right, b_right, b_front]  # shaded face along weekday (v)
+        top_face = [t_back, t_right, t_front, t_left]
+
+        if value == 0:
+            lot_delay = 0.14 + week * 0.011 + weekday * 0.015
+            out.append(f'<g class="lot" style="animation-delay:{lot_delay:.2f}s"><title>{date.isoformat()}: 0 contributions</title>')
+        else:
+            b_cls = 'b-tall' if h >= 55.0 else 'b'
+            b_delay = 0.28 + week * 0.019 + weekday * 0.028
+            out.append(f'<g class="{b_cls}" style="animation-delay:{b_delay:.2f}s"><title>{date.isoformat()}: {value} contribution{"s" if value != 1 else ""}</title>')
+        out.append(f'<polygon points="{pts_str(front_face)}" fill="{front_c}"/>')
+        out.append(f'<polygon points="{pts_str(side_face)}" fill="{side_c}"/>')
+        out.append(f'<polygon points="{pts_str(top_face)}" fill="{top_c}" stroke="{edge_c}" stroke-width="0.6" stroke-linejoin="round"/>')
+
+        if value > 0:
+            # Architectural facade windows aligned exactly to each wall's 3D basis vectors.
+            floors = max(1, int((h - 4.0) // 7.5))
             seed = date.toordinal()
+            win_h = 2.6
+            warm_building = t_c >= 0.48
+            lit_front = '#fffbeb' if warm_building else '#e0f2fe'
+            lit_side = '#fde047' if warm_building else '#7dd3fc'
+
             for floor in range(floors):
-                z = 3.3 + floor * 7
-                if z + 2.5 >= h: continue
-                for col in (0.24, 0.57):
-                    for side in (-1, 1):
-                        px = x + side*a*col
-                        py = y - z + b*(1-col)
-                        light = ((seed*17 + floor*13 + int(col*100)*7 + side) % 7) < 3
-                        color = '#8debff' if light else '#163f67'
-                        opacity = '.85' if light else '.65'
-                        # Short diagonal windows follow the perspective of the wall.
-                        out.append(f'<path d="M {px-1.25:.1f} {py-side*.65:.1f} l 2.5 {side*1.25:.1f} v -2.5 l -2.5 {-side*1.25:.1f} Z" fill="{color}" opacity="{opacity}"/>')
-            # Roof setback: a small inset cap suggests a mechanical penthouse.
-            if h >= 25:
-                cap = [(x,y-h-b*.42),(x+a*.42,y-h),(x,y-h+b*.42),(x-a*.42,y-h)]
-                out.append('<polygon points="'+' '.join(point(*p) for p in cap)+'" fill="#fff0a8" opacity=".45"/>')
+                z0 = 3.8 + floor * 7.5
+                z1 = z0 + win_h
+                if z1 + 1.8 >= h:
+                    continue
+
+                # Wide front-left facade (along u): 2 crisp window columns
+                for idx, (fu0, fu1) in enumerate(((0.16, 0.42), (0.58, 0.84))):
+                    wu0 = u0 + (u1 - u0) * fu0
+                    wu1 = u0 + (u1 - u0) * fu1
+                    h_val = seed * 17 + floor * 13 + idx * 19
+                    is_lit = (h_val % 7) < 3
+                    w_color = lit_front if is_lit else '#071120'
+                    w_op = '0.88' if is_lit else '0.42'
+                    w_pts = [proj(wu0, v1, z1), proj(wu1, v1, z1), proj(wu1, v1, z0), proj(wu0, v1, z0)]
+                    if is_lit and (h_val % 3 == 0):
+                        wd = 4.6 + (h_val % 6) * 0.9
+                        wdel = 1.6 + (h_val % 11) * 0.45
+                        out.append(
+                            f'<polygon class="w-live" points="{pts_str(w_pts)}" fill="{w_color}" '
+                            f'style="--wd:{wd:.1f}s;--wdel:{wdel:.2f}s"/>'
+                        )
+                    else:
+                        out.append(f'<polygon points="{pts_str(w_pts)}" fill="{w_color}" opacity="{w_op}"/>')
+
+                # Shaded side-right facade (along v): 1 glowing window column
+                wv0 = v1 - (v1 - v0) * 0.24
+                wv1 = v1 - (v1 - v0) * 0.76
+                s_val = seed * 23 + floor * 11 + 5
+                is_lit = (s_val % 5) < 2
+                w_color = lit_side if is_lit else '#030712'
+                w_op = '0.90' if is_lit else '0.45'
+                w_pts = [proj(u1, wv0, z1), proj(u1, wv1, z1), proj(u1, wv1, z0), proj(u1, wv0, z0)]
+                if is_lit and (s_val % 2 == 0):
+                    wd = 5.2 + (s_val % 5) * 1.1
+                    wdel = 1.8 + (s_val % 9) * 0.55
+                    out.append(
+                        f'<polygon class="w-live" points="{pts_str(w_pts)}" fill="{w_color}" '
+                        f'style="--wd:{wd:.1f}s;--wdel:{wdel:.2f}s"/>'
+                    )
+                else:
+                    out.append(f'<polygon points="{pts_str(w_pts)}" fill="{w_color}" opacity="{w_op}"/>')
+
+            # Extruded 3D rooftop penthouse / crown + pulsing aviation beacon for tall skyscrapers
+            if h >= 38.0:
+                ph = 4.2
+                cu0, cu1 = week - half * 0.48, week + half * 0.48
+                cv0, cv1 = weekday - half * 0.48, weekday + half * 0.48
+                cb_l = proj(cu0, cv1, h)
+                cb_f = proj(cu1, cv1, h)
+                cb_r = proj(cu1, cv0, h)
+                ct_b = proj(cu0, cv0, h + ph)
+                ct_r = proj(cu1, cv0, h + ph)
+                ct_f = proj(cu1, cv1, h + ph)
+                ct_l = proj(cu0, cv1, h + ph)
+                cap_top = _rgb(_lerp_rgb(top_rgb, (255, 255, 255), 0.42))
+                out.append(f'<polygon points="{pts_str([ct_l, ct_f, cb_f, cb_l])}" fill="{front_c}"/>')
+                out.append(f'<polygon points="{pts_str([ct_f, ct_r, cb_r, cb_f])}" fill="{side_c}"/>')
+                out.append(f'<polygon points="{pts_str([ct_b, ct_r, ct_f, ct_l])}" fill="{cap_top}"/>')
+                # Subtle crown shimmer on peak landmarks
+                if t_c >= 0.72:
+                    cdel = 1.8 + (seed % 7) * 0.45
+                    out.append(
+                        f'<polygon class="crown-glow" points="{pts_str(top_face)}" fill="#ffffff" '
+                        f'style="--cdel:{cdel:.2f}s"/>'
+                    )
+                # Pulsing rooftop beacon light
+                bx, by = proj(week, weekday, h + ph + 1.4)
+                beacon_c = '#fef08a' if warm_building else '#7dd3fc'
+                bd = 2.8 + (seed % 5) * 0.45
+                bdel = 1.6 + (seed % 9) * 0.35
+                out.append(
+                    f'<g class="beacon" style="--bd:{bd:.2f}s;--bdel:{bdel:.2f}s">'
+                    f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="3.4" fill="{beacon_c}" opacity="0.55" filter="url(#beacon-blur)"/>'
+                    f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="1.25" fill="#ffffff"/>'
+                    f'</g>'
+                )
+
         out.append('</g>')
-    out.append('</svg>'); return ''.join(out)
+
+    out.append('</svg>')
+    return ''.join(out)
+
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--user',default='marqzdt'); p.add_argument('--year',type=int,default=dt.datetime.now(dt.timezone.utc).year); p.add_argument('--output',default='contribution-city.svg'); p.add_argument('--demo',action='store_true'); args=p.parse_args()
-    values=demo(args.year) if args.demo else fetch(args.user,args.year,os.environ.get('GITHUB_TOKEN'))
-    Path(args.output).write_text(render(values,args.year),encoding='utf-8')
-    print(f'Wrote {args.output}; {len(values)} days; peak {max(values.values(),default=0)}')
-if __name__=='__main__': main()
+    p = argparse.ArgumentParser()
+    p.add_argument('--user', default='marqzdt')
+    p.add_argument('--year', type=int, default=dt.datetime.now(dt.timezone.utc).year)
+    p.add_argument('--output', default='contribution-city.svg')
+    p.add_argument('--demo', action='store_true')
+    args = p.parse_args()
+    values = demo(args.year) if args.demo else fetch(args.user, args.year, os.environ.get('GITHUB_TOKEN'))
+    Path(args.output).write_text(render(values, args.year), encoding='utf-8')
+    print(f'Wrote {args.output}; {len(values)} days; peak {max(values.values(), default=0)}')
+
+
+if __name__ == '__main__':
+    main()
